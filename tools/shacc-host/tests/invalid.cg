@@ -1,0 +1,4 @@
+float4 main(float2 position : POSITION) : POSITION
+{
+    return float4(position, this_is_not_valid_cg);
+}

@@ -41,13 +41,12 @@
 
 static constexpr bool LOG_UNK_NIDS_ALWAYS = false;
 
-#define LIBRARY(name) extern const LibraryInitFn import_library_init_##name;
-#include <modules/library_init_list.inc>
-#undef LIBRARY
+extern const LibraryInitFn import_library_init_SceSysmem;
+extern const LibraryInitFn import_library_init_taihen;
 
 #define VAR_NID(name, nid) extern const ImportVarFactory import_##name;
 #define NID(name, nid) extern const ImportFn import_##name;
-#include <nids/nids.inc>
+#include <shacc_nids.inc>
 #undef NID
 #undef VAR_NID
 
@@ -59,7 +58,7 @@ static const ImportFn *resolve_import(uint32_t nid) {
 #define NID(name, nid) \
     case nid:          \
         return &import_##name;
-#include <nids/nids.inc>
+#include <shacc_nids.inc>
 #undef NID
 #undef VAR_NID
     default:
@@ -84,7 +83,7 @@ void init_exported_vars(EmuEnvState &emuenv) {
         nid,               \
         import_##name      \
     },
-#include <nids/nids.inc>
+#include <shacc_nids.inc>
 #undef VAR_NID
 #undef NID
     });
@@ -464,7 +463,6 @@ bool load_sys_module_internal_with_arg(EmuEnvState &emuenv, SceSysmoduleInternal
 }
 
 void init_libraries(EmuEnvState &emuenv) {
-#define LIBRARY(name) import_library_init_##name(emuenv);
-#include <modules/library_init_list.inc>
-#undef LIBRARY
+    import_library_init_SceSysmem(emuenv);
+    import_library_init_taihen(emuenv);
 }

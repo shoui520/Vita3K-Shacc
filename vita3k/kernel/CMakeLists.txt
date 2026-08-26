@@ -27,7 +27,4 @@ add_library(
 target_include_directories(kernel PUBLIC include ${CMAKE_CURRENT_SOURCE_DIR}/../emuenv/include)
 target_link_libraries(kernel PUBLIC rtc cpu mem util nids)
 target_link_libraries(kernel PRIVATE SDL3::SDL3 miniz vita-toolchain)
-if(TRACY_ENABLE_ON_CORE_COMPONENTS)
-	target_link_libraries(kernel PRIVATE tracy)
-endif()
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SOURCE_LIST})

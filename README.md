@@ -1,82 +1,112 @@
-# Vita3K
+# Vita3K-Shacc
 
-[![C/C++ CI](https://github.com/Vita3K/Vita3K/actions/workflows/c-cpp.yml/badge.svg)](https://github.com/Vita3K/Vita3K/actions/workflows/c-cpp.yml)
-[![Release](https://img.shields.io/github/v/release/Vita3K/Vita3K-builds?include_prereleases)](https://github.com/Vita3K/Vita3K/releases)
-[![Vita3K discord server](https://img.shields.io/discord/408916678911459329?color=5865F2&label=Vita3K%20&logo=discord&logoColor=white)](https://discord.gg/6aGwQzh)
+## One-time setup
 
-## Introduction
+Have these files ready:
 
-Vita3K is an experimental PlayStation Vita emulator for Windows, Linux, macOS and Android.
+- A pre-installation PUP.
+- A firmware PUP.
+- A font PUP.
+- `libshacccg.suprx`.
+- `vita3k-shacc-service.vpk`.
 
-* [Website](https://vita3k.org/) (information for users)
-* [Wiki](https://github.com/Vita3K/Vita3K/wiki) (information for developers)
-* [Discord server](https://discord.gg/MaWhJVH) (recommended)
+Choose an empty directory for Vita3K-Shacc's isolated Vita filesystem, then
+run:
 
-## Compatibility
+```text
+vita3k-shacc --config /absolute/path/shacc.conf --setup
+```
 
-The emulator currently runs most homebrew programs and commercial games.
+Setup asks for the isolated directory and the five files listed above. It
+installs the PUPs, compiler module, and service, then creates `shacc.conf` at
+the path passed to `--config`. You do not need to create or edit the config
+file yourself.
 
-- [Homebrew compatibility page](https://vita3k.org/compatibility-homebrew.html)
-- [Commercial compatibility page](https://vita3k.org/compatibility.html)
+The generated config file contains:
 
-## Gallery
+```text
+schema=1
+root=/absolute/path/to/isolated-vita-root
+service-vpk=/absolute/path/to/vita3k-shacc-service.vpk
+```
 
-|               **Persona 4 Golden** by Atlus                   |                     **A Rose in the Twilight** by Nippon Ichi Software                         |
-| :-----------------------------------------------------------: | :--------------------------------------------------------------------------------------------: |
-| ![Persona 4 Golden screenshot](./_readme/screenshots/P4G.png) | ![A Rose in the Twilight screenshot](./_readme/screenshots/A%20Rose%20in%20the%20Twilight.png) |
+Pass the same config path to every later compiler invocation.
 
-|                  **Alone with You** by Benjamin Rivers                     |                 **VA-11 HALL-A** by Sukeban Games                    |
-| :------------------------------------------------------------------------: | :------------------------------------------------------------------: |
-| ![Alone with You screenshot](./_readme/screenshots/Alone%20With%20You.png) | ![VA-11 HALL-A screenshot](./_readme/screenshots/VA-11%20HALL-A.png) |
+For non-interactive setup, supply every path on the command line:
 
-|              **Fruit Ninja** by Halfbrick Studios                  |                **Jetpack Joyride** by Halfbrick Studios                    |
-| :----------------------------------------------------------------: | :------------------------------------------------------------------------: |
-| ![Fruit Ninja Screenshot](./_readme/screenshots/Fruit%20Ninja.png) | ![Jetpack Joyride Screenshot](./_readme/screenshots/Jetpack%20Joyride.png) |
+```text
+vita3k-shacc --config /absolute/path/shacc.conf --setup \
+  --root /absolute/path/isolated-vita-root \
+  --pre-pup /absolute/path/pre.PUP \
+  --firmware-pup /absolute/path/firmware.PUP \
+  --font-pup /absolute/path/font.PUP \
+  --libshacccg /absolute/path/libshacccg.suprx \
+  --service-vpk /absolute/path/vita3k-shacc-service.vpk
+```
 
-## License
+## Usage
 
-Vita3K is licensed under the **GPLv2** license. This is largely dictated by external dependencies, most notably Unicorn.
+```text
+Usage: vita3k-shacc --config <file> [options] -profile <name> input.cg
+```
 
-## Downloads
+Basic flags:
 
-You can download the latest builds from [here](https://github.com/Vita3K/Vita3K/releases/tag/continuous).
+```text
+  -h, --help                 Print usage information.
+  --config <file>            Use the config created by --setup.
+  -profile <profile>         Select the target profile.
+  -o <filename>              Set the output GXP filename.
+  -entry <function>          Select the entry function. Default: main
+```
 
-* Windows
-  * Requirements:
-    * [Microsoft Visual C++ 2015-2022 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)
-* Linux
-  * Arch based:
-    * [vita3k-bin](https://aur.archlinux.org/packages/vita3k-bin)<sup><small>AUR</small></sup>
-    * [vita3k-git](https://aur.archlinux.org/packages/vita3k-git)<sup><small>AUR</small></sup>
-  * Requirements:
-    * xdg-desktop-portal
-* Android
-    * [Adreno drivers](https://github.com/K11MCH1/AdrenoToolsDrivers/releases/)
-* Others
-  * [Download Artifact](https://github.com/Vita3K/Vita3K/actions?query=event%3Apush+is%3Asuccess+branch%3Amaster)
-  * [Old builds](https://github.com/Vita3K/Vita3K-builds/releases)
+Compiler flags:
 
-## Building
+```text
+  -O<level>                  Optimization level, 0 through 3. Default: 1
+  -W<level>                  Warning level, 0 through 4. Default: 1
+  -fastmath                  Enable fast-math optimizations.
+  -fastprecision             Enable optimizations that may reduce precision.
+  -fastint                   Enable faster float-to-integer conversion.
+  --pedantic                 Warn when language extensions are used.
+  --performance-warnings     Warn about potential performance hazards.
+  --no-extensions            Disable language extensions.
+  --timeout <seconds>        Stop a compiler invocation after a time limit.
+  --trace-imports            Print guest import diagnostics.
+```
 
-Please see [`building.md`](./building.md).
+Supported profiles:
 
-## Running
-Check our [quickstart guide](https://vita3k.org/quickstart) to make sure your computer meets the minimum requirements to run Vita3K.  
-Don't forget to have your graphics driver up to date and to install the [Visual C++ 2015-2022 Redistributable](https://aka.ms/vs/17/release/VC_redist.x64.exe) if you are a Windows user.  
+```text
+  sce_vp_psp2                PlayStation Vita vertex program
+  sce_fp_psp2                PlayStation Vita fragment program
+```
 
-## Bugs and issues
-The project is in an early stage, so please be mindful when opening new issues. Expect crashes, glitches, low compatibility and poor performance.
+If `-o` is omitted, the input filename is given a `.gxp` extension. One
+self-contained Cg source file is accepted per invocation. `#include` files are
+not currently supported.
 
-## Thanks
-Thanks go out to people who offered advice or otherwise made this project possible, such as Davee, korruptor, Rinnegatamante, ScHlAuChi, Simon Kilroy, TheFlow, xerpi, xyz, Yifan Lu and many others.
+Compile a vertex program:
 
-## Donations
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/vita3k)
-<br>
-Thank you to the supporters and to all those who support us on our [ko-fi](https://ko-fi.com/vita3K).
-* Among them, those who subscribed to the Nibble Tier and upper: **j0hnnybrav0, Mored4u, TacoOblivion, Undeadbob and uplush**
+```text
+vita3k-shacc --config ./shacc.conf \
+  -profile sce_vp_psp2 -entry main -O3 -W1 \
+  -o ./build/mesh_v.gxp ./shaders/mesh_v.cg
+```
 
-## Note
-The purpose of this emulator is not to enable illegal activity. You can dump games from a Vita by using [NoNpDrm](https://github.com/TheOfficialFloW/NoNpDrm) or [FAGDec](https://github.com/CelesteBlue-dev/PSVita-RE-tools/tree/master/FAGDec/build). You can get homebrew programs from [VitaDB](https://www.rinnegatamante.eu/vitadb/#/).
+Compile a fragment program:
 
-PlayStation, PlayStation Vita and PlayStation Network are all registered trademarks of Sony Interactive Entertainment Inc. This emulator is not related to or endorsed by Sony, or derived from confidential materials belonging to Sony.
+```text
+vita3k-shacc --config ./shacc.conf \
+  -profile sce_fp_psp2 -entry main -O3 -W1 \
+  -o ./build/mesh_f.gxp ./shaders/mesh_f.cg
+```
+
+Compile a performance-oriented vertex program:
+
+```text
+vita3k-shacc --config ./shacc.conf \
+  -profile sce_vp_psp2 -entry main -O3 -W2 \
+  -fastmath -fastprecision -fastint \
+  -o ./build/particles_v.gxp ./shaders/particles_v.cg
+```

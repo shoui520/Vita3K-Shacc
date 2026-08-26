@@ -221,6 +221,11 @@ static bool load_imports(const sce_module_info_raw &module, Ptr<const void> segm
         const Ptr<uint32_t> *const entries = Ptr<Ptr<uint32_t>>(func_entry_table).get(mem);
 
         const size_t num_syms_funcs = imports->num_syms_funcs;
+        if (kernel.debugger.log_imports) {
+            for (size_t index = 0; index < num_syms_funcs; ++index) {
+                LOG_INFO("Function import {} ({}) from {}", log_hex(nids[index]), import_name(nids[index]), lib_name);
+            }
+        }
         if (!is_unload && !load_func_imports(nids, entries, num_syms_funcs, segments, kernel, mem))
             return false;
         if (is_unload && !unload_func_imports(nids, entries, num_syms_funcs, kernel))
@@ -233,6 +238,11 @@ static bool load_imports(const sce_module_info_raw &module, Ptr<const void> segm
 
         if (kernel.debugger.log_imports && var_count > 0)
             LOG_INFO("Loading var imports from {}", lib_name);
+        if (kernel.debugger.log_imports) {
+            for (size_t index = 0; index < var_count; ++index) {
+                LOG_INFO("Variable import {} ({}) from {}", log_hex(var_nids[index]), import_name(var_nids[index]), lib_name);
+            }
+        }
 
         if (!is_unload && !load_var_imports(var_nids, var_entries, var_count, segments, kernel, mem, module.module_nid))
             return false;

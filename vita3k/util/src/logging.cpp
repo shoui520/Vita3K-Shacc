@@ -26,11 +26,7 @@
 #include <spdlog/sinks/basic_file_sink.h>
 #include <spdlog/sinks/dup_filter_sink.h>
 #include <spdlog/sinks/msvc_sink.h>
-#ifdef __ANDROID__
-#include <spdlog/sinks/android_sink.h>
-#else
 #include <spdlog/sinks/stdout_color_sinks.h>
-#endif
 
 #include <functional>
 #include <iostream>
@@ -39,7 +35,7 @@
 
 namespace logging {
 
-static const fs::path &LOG_FILE_NAME = "vita3k.log";
+static const fs::path &LOG_FILE_NAME = "vita3k-shacc.log";
 static const char *LOG_PATTERN = "%^[%H:%M:%S.%e] |%L| [%!]: %v%$";
 static constexpr size_t ASYNC_LOG_QUEUE_SIZE = 65536;
 static std::vector<spdlog::sink_ptr> sinks;
@@ -86,15 +82,9 @@ void set_log_callback(std::function<void(std::string, int)> cb) {
 ExitCode init(const Root &root_paths, bool use_stdout) {
     sinks.clear();
     if (use_stdout)
-#ifdef __ANDROID__
-        sinks.push_back(std::make_shared<spdlog::sinks::android_sink_mt>());
-#else
         sinks.push_back(std::make_shared<spdlog::sinks::stdout_color_sink_mt>());
-#endif
 
-#ifndef __ANDROID__
     sinks.push_back(std::make_shared<callback_sink_mt>());
-#endif
 
     if (add_sink(root_paths.get_log_path() / LOG_FILE_NAME) != Success)
         return InitConfigFailed;
@@ -107,12 +97,7 @@ ExitCode init(const Root &root_paths, bool use_stdout) {
 #ifdef _WIN32
     // set console codepage to UTF-8
     SetConsoleOutputCP(65001);
-    SetConsoleTitle("Vita3K PSVita Emulator");
-#endif
-
-#ifdef __ANDROID__
-    // needed, otherwise the log file contains nothing
-    spdlog::flush_on(spdlog::level::trace);
+    SetConsoleTitle("Vita3K-Shacc");
 #endif
 
     register_log_exception_handler();
@@ -168,7 +153,7 @@ void rebuild_default_logger() {
         duplicate_filter->add_sink(sink);
 
     auto logger = std::make_shared<spdlog::async_logger>(
-        "vita3k logger",
+        "vita3k-shacc logger",
         duplicate_filter,
         spdlog::thread_pool(),
         spdlog::async_overflow_policy::overrun_oldest);

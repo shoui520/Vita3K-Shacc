@@ -38,12 +38,9 @@ std::string wide_to_utf(const std::wstring &str) {
 }
 
 std::string trim_copy(std::string_view str) {
-    return str
-        | std::views::drop_while([](unsigned char ch) { return std::isspace(ch); })
-        | std::views::reverse
-        | std::views::drop_while([](unsigned char ch) { return std::isspace(ch); })
-        | std::views::reverse
-        | std::ranges::to<std::string>();
+    const auto first = std::ranges::find_if_not(str, [](unsigned char ch) { return std::isspace(ch); });
+    const auto last = std::ranges::find_if_not(str | std::views::reverse, [](unsigned char ch) { return std::isspace(ch); }).base();
+    return (first < last) ? std::string(first, last) : std::string();
 }
 
 std::string remove_special_chars(std::string str) {
