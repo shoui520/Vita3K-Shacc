@@ -1,0 +1,46 @@
+name: Build Shacc
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm -v "$PWD:/src" -w /src vitasdk/vitasdk:latest sh -ec '
+            export CMAKE_POLICY_VERSION_MINIMUM=3.5
+            cmake -S tools/shacc-host/service -B service
+            cmake --build service'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: service
+          path: service/vita3k-shacc-service.vpk
+          if-no-files-found: error
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - if: runner.os == 'macOS'
+        run: |
+          brew install ninja boost openssl@3
+          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libboost-filesystem-dev libssl-dev
+      - run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVITA3K_SHACC_LTO=OFF -DOPENSSL_USE_STATIC_LIBS=ON
+          cmake --build build --target vita3k-shacc --parallel 3
+          build/bin/vita3k-shacc --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-${{ runner.os }}-${{ runner.arch }}
+          path: build/bin/vita3k-shacc
+          if-no-files-found: error

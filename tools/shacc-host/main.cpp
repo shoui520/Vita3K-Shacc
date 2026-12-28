@@ -5,6 +5,7 @@
 #include <mem/functions.h>
 #include <packages/functions.h>
 #include <util/fs.h>
+#include <util/log.h>
 
 #include <algorithm>
 #include <chrono>
@@ -14,6 +15,7 @@
 #include <iostream>
 #include <limits>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -363,6 +365,22 @@ bool parse_response(const fs::path &path, ParsedResponse &response) {
         input.peek() == std::char_traits<char>::eof();
 }
 
+void print_response_diagnostics(const ParsedResponse &response, const fs::path &source,
+    std::ostream &stream = std::cerr) {
+    stream << "libshacccg " << response.compiler_version
+              << " module=" << response.header.module_load_result
+              << " extensions=" << response.header.extension_result
+              << " allocator=" << response.header.allocator_result << '\n';
+    for (const auto &diagnostic : response.diagnostics) {
+        static constexpr const char *levels[] = { "info", "warning", "error" };
+        const uint32_t level = std::min<uint32_t>(diagnostic.header.level, 2u);
+        stream << source << ':' << diagnostic.header.line << ':'
+                  << diagnostic.header.column << ": " << levels[level]
+                  << ' ' << diagnostic.header.code << ": "
+                  << diagnostic.message << '\n';
+    }
+}
+
 bool write_request(const fs::path &path, const CommandLine &command) {
     fs::ifstream source_input(command.source, std::ios::binary | std::ios::ate);
     if (!source_input)
@@ -458,7 +476,22 @@ int run_compile(const CommandLine &command) {
             std::chrono::steady_clock::now() - start >=
                 std::chrono::seconds(resolved.timeout_seconds)) {
             std::cerr << "Compiler service timed out.\n";
-            shacc_host::shutdown_environment(emuenv, memory_initialized);
+            shacc_host::shutdown_environment(emuenv, memory_initialized, true);
+            // The service writes its compiler result before library teardown.
+            // A teardown failure must not hide that earlier error. Read only
+            // after the guest has stopped; never accept a pre-teardown GXP.
+            ParsedResponse unfinished;
+            if (parse_response(response_path, unfinished)) {
+                std::ostringstream report;
+                report << "Compiler response before timeout: status="
+                          << unfinished.header.status << " program_bytes="
+                          << unfinished.program.size() << "; output not accepted.\n";
+                print_response_diagnostics(unfinished, resolved.source, report);
+                // Queue after the stopped guest's async diagnostics. Direct
+                // stderr would precede their remaining backlog and disappear
+                // from a bounded head/tail log during an invalid-access storm.
+                LOG_ERROR("{}", report.str());
+            }
             return 5;
         }
         if (!process_exited)
@@ -471,18 +504,7 @@ int run_compile(const CommandLine &command) {
         std::cerr << "Compiler service exited without a valid response.\n";
         return 5;
     }
-    std::cerr << "libshacccg " << response.compiler_version
-              << " module=" << response.header.module_load_result
-              << " extensions=" << response.header.extension_result
-              << " allocator=" << response.header.allocator_result << '\n';
-    for (const auto &diagnostic : response.diagnostics) {
-        static constexpr const char *levels[] = { "info", "warning", "error" };
-        const uint32_t level = std::min<uint32_t>(diagnostic.header.level, 2u);
-        std::cerr << resolved.source << ':' << diagnostic.header.line << ':'
-                  << diagnostic.header.column << ": " << levels[level]
-                  << ' ' << diagnostic.header.code << ": "
-                  << diagnostic.message << '\n';
-    }
+    print_response_diagnostics(response, resolved.source);
     if (response.header.status != SHACC_HOST_STATUS_SUCCESS || response.program.empty()) {
         std::cerr << "Shacc compilation failed with service status "
                   << response.header.status << ".\n";

@@ -18,6 +18,7 @@ bool initialize_environment(
     bool trace_imports,
     std::string &error);
 bool boot_service(EmuEnvState &emuenv, std::string &error);
-void shutdown_environment(EmuEnvState &emuenv, bool memory_initialized);
+void shutdown_environment(EmuEnvState &emuenv, bool memory_initialized,
+    bool capture_timeout_context = false);
 
 } // namespace shacc_host

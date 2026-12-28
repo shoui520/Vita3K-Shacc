@@ -1,6 +1,7 @@
 #include "runtime.h"
 
 #include <config/state.h>
+#include <cpu/functions.h>
 #include <cpu/state.h>
 #include <emuenv/state.h>
 #include <io/functions.h>
@@ -16,10 +17,12 @@
 
 #include <miniz.h>
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <memory>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace shacc_host {
@@ -228,8 +231,49 @@ bool boot_service(EmuEnvState &emuenv, std::string &error) {
     return true;
 }
 
-void shutdown_environment(EmuEnvState &emuenv, bool memory_initialized) {
+void shutdown_environment(EmuEnvState &emuenv, bool memory_initialized,
+    bool capture_timeout_context) {
+    // Keep the CPU and guest stack alive while process_exit stops the guest
+    // and waits for its host-thread owner to leave the kernel thread map.
+    // Never read the running Dynarmic register file from this host thread.
+    ThreadStatePtr failed_thread = capture_timeout_context && memory_initialized
+        ? emuenv.kernel.get_thread(emuenv.main_thread_id) : nullptr;
     emuenv.kernel.process_exit();
+    if (failed_thread) {
+        auto context = save_context(*failed_thread->cpu);
+        LOG_ERROR("Compiler timeout context after guest stop: TID={} stack=0x{:08x}+0x{:x}\n{}",
+            failed_thread->id, failed_thread->stack.get(), failed_thread->stack_size,
+            context.description());
+        for (const auto &[label, address] : {std::pair{ "PC", context.get_pc() },
+                 std::pair{ "LR", context.get_lr() & ~1u }}) {
+            if (const auto module = emuenv.kernel.find_module_by_addr(address)) {
+                for (unsigned segment_index = 0; segment_index < 4; ++segment_index) {
+                    const auto &segment = module->segments[segment_index];
+                    const Address base = segment.vaddr.address();
+                    if (segment.memsz && address >= base && address - base < segment.memsz)
+                        LOG_ERROR("Compiler timeout {}: {} segment={} base=0x{:08x} offset=0x{:x}",
+                            label, module->module_name, segment_index, base, address - base);
+                }
+            }
+        }
+        // A bounded stack scan is attribution evidence, not an unwind.
+        const Address sp = context.get_sp();
+        const Address base = failed_thread->stack.get();
+        if (sp >= base && sp < failed_thread->stack_top() && !(sp & 3u)) {
+            const unsigned words = std::min(256u, (failed_thread->stack_top() - sp) / 4u);
+            for (unsigned index = 0; index < words; ++index) {
+                const auto word = Ptr<uint32_t>(sp + index * 4u);
+                if (!word.valid(emuenv.mem))
+                    break;
+                const Address address = *word.get(emuenv.mem);
+                if (const auto module = emuenv.kernel.find_module_by_addr(address & ~1u))
+                    LOG_ERROR("Compiler timeout stack-scan sp+0x{:x}=0x{:08x} module={}",
+                        index * 4u, address, module->module_name);
+            }
+        }
+    }
+    // ThreadState's stack and CPU destructors must run before MemState dies.
+    failed_thread.reset();
     if (memory_initialized) {
         emuenv.kernel.deinit(emuenv.mem);
         deinit_mem(emuenv.mem);
