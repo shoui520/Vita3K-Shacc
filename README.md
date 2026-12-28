@@ -1,6 +1,56 @@
 # Vita3K-Shacc
 
-## One-time setup
+## Automated setup on macOS and Linux
+
+Download the matching **Build Shacc** artifact from GitHub Actions
+(`vita3k-shacc-macOS-ARM64` for Apple Silicon,
+`vita3k-shacc-macOS-X64` for Intel Macs, or `vita3k-shacc-Linux-X64`
+for Ubuntu 24.04 x86-64). Unzip the artifact and extract the tarball to
+preserve executable permissions. From the extracted directory, run
+
+```sh
+python3 setup-shacc.py --root "$PWD/shacc-root" --libshacccg /path/to/libshacccg.suprx
+./vita3k-shacc --config "$PWD/shacc-root/shacc.conf" -profile sce_vp_psp2 -o mesh.gxp mesh.cg
+```
+
+Supply your own compiler module. The bundle includes the matching service
+VPK. Keep the extracted bundle in place because setup records its absolute
+path. Use a dedicated root per concurrent job.
+
+Setup requires Python 3 and curl. It downloads three Vita 3.74 PUPs from
+Sony over HTTP, verifies their sizes and pinned SHA-256 hashes, and runs
+the installer without reading stdin. It exits nonzero on failure.
+Only verified downloads are reused. Set `--cache DIR` to override
+`~/.cache/vita3k-shacc/pups` or add `--offline` to require a populated cache.
+Rerunning setup reinstalls from the cache. For a source build, pass
+`--host PATH --service-vpk PATH` to `tools/shacc-host/setup-shacc.py`.
+
+### GitHub Actions example
+
+Store a verified bundle tarball in your project's tool cache or checkout.
+Provision the compiler module privately on the runner. This example assumes
+the tarball is in `tools/` and the module is in the runner's temporary
+directory. Use a trusted job for private inputs. Cache only the PUP directory
+where redistribution terms permit.
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/cache@v4
+  with:
+    path: ~/.cache/vita3k-shacc/pups
+    key: shacc-pups-3.74-v1
+- name: Install Shacc and compile
+  shell: bash
+  run: |
+    bundle="$RUNNER_TEMP/shacc"
+    root="$RUNNER_TEMP/vita-root"
+    mkdir -p "$bundle" build
+    tar -xzf "tools/vita3k-shacc-$RUNNER_OS-$RUNNER_ARCH.tar.gz" -C "$bundle"
+    python3 "$bundle/setup-shacc.py" --root "$root" --libshacccg "$RUNNER_TEMP/libshacccg.suprx"
+    "$bundle/vita3k-shacc" --config "$root/shacc.conf" -profile sce_vp_psp2 -o build/mesh.gxp shaders/mesh_v.cg
+```
+
+## Manual setup
 
 Have these files ready:
 
