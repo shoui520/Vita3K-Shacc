@@ -57,7 +57,7 @@ size_t find_index(const T &v, const V &value) {
 
 template <typename T, typename V>
 bool push_if_not_exists(T &v, const V &value) {
-    if (!std::ranges::contains(v, value)) {
+    if (std::ranges::find(v, value) == v.end()) {
         v.push_back(value);
         return false;
     } else {

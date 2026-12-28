@@ -169,13 +169,13 @@ bool is_lle_module(SceSysmoduleModuleId module_id, EmuEnvState &emuenv) {
 
     if (have_paths) {
         if (emuenv.cfg.current_config.modules_mode != ModulesMode::MANUAL) {
-            if (std::ranges::contains(auto_lle_modules, module_id))
+            if (std::ranges::find(auto_lle_modules, module_id) != std::ranges::end(auto_lle_modules))
                 return true;
         }
 
         if (emuenv.cfg.current_config.modules_mode != ModulesMode::AUTOMATIC) {
             for (auto path : paths) {
-                if (std::ranges::contains(emuenv.cfg.current_config.lle_modules, path))
+                if (std::ranges::find(emuenv.cfg.current_config.lle_modules, path) != std::ranges::end(emuenv.cfg.current_config.lle_modules))
                     return true;
             }
         }
@@ -199,11 +199,11 @@ bool is_lle_module(const std::string &module_name, EmuEnvState &emuenv) {
     if (auto_lle_module_names.empty())
         auto_lle_module_names = init_auto_lle_module_names();
     if (emuenv.cfg.current_config.modules_mode != ModulesMode::AUTOMATIC) {
-        if (std::ranges::contains(emuenv.cfg.current_config.lle_modules, module_name))
+        if (std::ranges::find(emuenv.cfg.current_config.lle_modules, module_name) != std::ranges::end(emuenv.cfg.current_config.lle_modules))
             return true;
     }
     if (emuenv.cfg.current_config.modules_mode != ModulesMode::MANUAL) {
-        if (std::ranges::contains(auto_lle_module_names, module_name))
+        if (std::ranges::find(auto_lle_module_names, module_name) != std::ranges::end(auto_lle_module_names))
             return true;
     }
     return false;

@@ -43,6 +43,10 @@ add_library(miniz STATIC miniz/miniz.c miniz/miniz.h)
 target_include_directories(miniz PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/miniz")
 
 add_subdirectory(sdl)
+if(APPLE)
+	# SDL excludes its dummy tray on macOS even with video disabled.
+	target_sources(SDL3-static PRIVATE sdl/src/tray/cocoa/SDL_tray.m)
+endif()
 
 set(DYNARMIC_TESTS OFF CACHE BOOL "" FORCE)
 set(DYNARMIC_NO_BUNDLED_FMT ON CACHE BOOL "" FORCE)
