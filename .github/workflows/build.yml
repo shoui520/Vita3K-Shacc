@@ -1,57 +1,31 @@
-name: Build Shacc
-on: [push, pull_request, workflow_dispatch]
+name: Windows release build
+on: push
 permissions:
   contents: read
 jobs:
-  service:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          docker run --rm -v "$PWD:/src" -w /src vitasdk/vitasdk@sha256:c09e4feba9e481f5c51ed6b1f1de4e6596c183a187aebc65ba3779102cc4290f sh -ec '
-            export CMAKE_POLICY_VERSION_MINIMUM=3.5
-            cmake -S tools/shacc-host/service -B service
-            cmake --build service'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: service
-          path: service/vita3k-shacc-service.vpk
-          if-no-files-found: error
-  host:
-    needs: service
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15-intel, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-2022
     env:
       CMAKE_POLICY_VERSION_MINIMUM: '3.5'
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - if: runner.os == 'macOS'
+          ref: f8cac9a0af8100d313cb4b86285fb75dcb46235e
+      - uses: ilammy/msvc-dev-cmd@v1
+      - shell: pwsh
         run: |
-          brew install ninja boost openssl@3
-          echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ninja-build libboost-filesystem-dev libssl-dev
-      - run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVITA3K_SHACC_LTO=OFF -DOPENSSL_USE_STATIC_LIBS=ON
-          cmake --build build --target vita3k-shacc --parallel 3
-          build/bin/vita3k-shacc --help
-      - uses: actions/download-artifact@v4
-        with:
-          name: service
-          path: bundle
-      - name: Package command-line tools
-        run: |
-          cp build/bin/vita3k-shacc tools/shacc-host/setup-shacc.py COPYING.txt bundle/
-          python3 bundle/setup-shacc.py --help
-          python3 -m unittest discover -s tools/shacc-host/tests
-          tar -czf "vita3k-shacc-$RUNNER_OS-$RUNNER_ARCH.tar.gz" -C bundle .
+          $root = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
+          if (!(Test-Path "$root/bin/libcrypto-3-x64.dll")) { vcpkg install openssl:x64-windows }
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DVITA3K_SHACC_LTO=OFF "-DOPENSSL_ROOT_DIR=$root"
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build --target vita3k-shacc --parallel 4
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item "$root/bin/libcrypto-3-x64.dll" build/bin
+          Copy-Item "$root/share/openssl/copyright" build/bin/OpenSSL.txt
+          Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" build/bin
+          build/bin/vita3k-shacc.exe --help
       - uses: actions/upload-artifact@v4
         with:
-          name: vita3k-shacc-${{ runner.os }}-${{ runner.arch }}
-          path: vita3k-shacc-*.tar.gz
-          if-no-files-found: error
+          name: windows
+          path: build/bin/
